@@ -7,7 +7,10 @@ import { ShareLink } from './share-link';
 import { NicknameDialog } from './nickname-dialog';
 import { RestaurantForm } from './restaurant-form';
 import { RestaurantList } from './restaurant-list';
+import { CategoryFilter } from './category-filter';
+import { SpinButton } from './spin-button';
 import { getOrCreateSessionId } from '@/lib/session';
+import { useCategoryFilter } from '@/hooks/use-category-filter';
 import type { RoomWithRelations, Participant } from '@/types/room';
 
 interface RoomClientProps {
@@ -18,6 +21,15 @@ export function RoomClient({ room }: RoomClientProps) {
   const [sessionId, setSessionId] = useState<string>('');
   const [currentParticipant, setCurrentParticipant] = useState<Participant | null>(null);
   const [showNicknameDialog, setShowNicknameDialog] = useState(false);
+
+  // 分類篩選
+  const {
+    selectedCategories,
+    availableCategories,
+    filteredRestaurants,
+    toggleCategory,
+    toggleAll,
+  } = useCategoryFilter(room.restaurants);
 
   useEffect(() => {
     const sid = getOrCreateSessionId();
@@ -73,6 +85,43 @@ export function RoomClient({ room }: RoomClientProps) {
           <CardContent className="space-y-4">
             <ShareLink code={room.code} />
             <ParticipantList participants={room.participants} currentSessionId={sessionId} />
+          </CardContent>
+        </Card>
+
+        {/* 轉盤區域 */}
+        <Card>
+          <CardHeader>
+            <CardTitle>轉盤</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <CategoryFilter
+              selectedCategories={selectedCategories}
+              availableCategories={availableCategories}
+              onToggleCategory={toggleCategory}
+              onToggleAll={toggleAll}
+            />
+
+            {/* 轉盤預覽 - Phase 7 會實作完整轉盤動畫 */}
+            <div
+              data-testid="wheel"
+              className="flex aspect-square max-h-80 items-center justify-center rounded-full border-4 border-primary/20 bg-muted"
+            >
+              {filteredRestaurants.length >= 2 ? (
+                <div className="text-center">
+                  <p className="text-lg font-medium">{filteredRestaurants.length} 家餐廳</p>
+                  <p className="text-sm text-muted-foreground">
+                    {filteredRestaurants.map((r) => r.name).join('、')}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-muted-foreground">至少需要 2 家餐廳</p>
+              )}
+            </div>
+
+            <SpinButton
+              filteredCount={filteredRestaurants.length}
+              isHost={currentParticipant.is_host}
+            />
           </CardContent>
         </Card>
 
