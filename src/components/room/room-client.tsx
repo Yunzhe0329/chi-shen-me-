@@ -5,6 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ParticipantList } from './participant-list';
 import { ShareLink } from './share-link';
 import { NicknameDialog } from './nickname-dialog';
+import { RestaurantForm } from './restaurant-form';
+import { RestaurantList } from './restaurant-list';
 import { getOrCreateSessionId } from '@/lib/session';
 import type { RoomWithRelations, Participant } from '@/types/room';
 
@@ -74,13 +76,22 @@ export function RoomClient({ room }: RoomClientProps) {
           </CardContent>
         </Card>
 
-        {/* 餐廳管理區域 (Phase 4 實作) */}
+        {/* 餐廳管理區域 */}
         <Card>
           <CardHeader>
             <CardTitle>餐廳列表</CardTitle>
           </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground">餐廳管理功能將在下一階段實作</p>
+          <CardContent className="space-y-4">
+            <RestaurantForm
+              roomId={room.id}
+              roomCode={room.code}
+              participantId={currentParticipant.id}
+            />
+            <RestaurantList
+              restaurants={room.restaurants}
+              roomCode={room.code}
+              currentParticipantId={currentParticipant.id}
+            />
           </CardContent>
         </Card>
       </div>

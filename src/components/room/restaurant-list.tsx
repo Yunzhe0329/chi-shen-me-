@@ -1,0 +1,73 @@
+'use client';
+
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { removeRestaurant } from '@/actions/remove-restaurant';
+import { CATEGORY_COLORS, type Category } from '@/lib/constants';
+import type { Restaurant } from '@/types/room';
+
+interface RestaurantListProps {
+  restaurants: Restaurant[];
+  roomCode: string;
+  currentParticipantId: string;
+}
+
+export function RestaurantList({
+  restaurants,
+  roomCode,
+  currentParticipantId,
+}: RestaurantListProps) {
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const handleDelete = async (restaurantId: string) => {
+    setDeletingId(restaurantId);
+    await removeRestaurant(restaurantId, roomCode, currentParticipantId);
+    setDeletingId(null);
+  };
+
+  if (restaurants.length === 0) {
+    return <p className="py-8 text-center text-muted-foreground">還沒有餐廳，快來新增吧！</p>;
+  }
+
+  return (
+    <div data-testid="restaurant-list" className="space-y-2">
+      {restaurants.map((restaurant) => {
+        const isOwner = restaurant.added_by === currentParticipantId;
+        const isDeleting = deletingId === restaurant.id;
+        const categoryColor =
+          CATEGORY_COLORS[restaurant.category as Category] || CATEGORY_COLORS['其他'];
+
+        return (
+          <div
+            key={restaurant.id}
+            data-testid="restaurant-item"
+            className="flex items-center justify-between rounded-lg border p-3"
+          >
+            <div className="flex items-center gap-3">
+              <span className="font-medium">{restaurant.name}</span>
+              <Badge
+                variant="secondary"
+                style={{ backgroundColor: `${categoryColor}20`, color: categoryColor }}
+              >
+                {restaurant.category}
+              </Badge>
+            </div>
+            {isOwner && (
+              <Button
+                data-testid="delete-btn"
+                variant="ghost"
+                size="sm"
+                onClick={() => handleDelete(restaurant.id)}
+                disabled={isDeleting}
+                className="text-destructive hover:text-destructive"
+              >
+                {isDeleting ? '刪除中...' : '刪除'}
+              </Button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
