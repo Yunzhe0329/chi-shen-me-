@@ -1,4 +1,3 @@
-# language: zh-TW
 Feature: 建立房間
   作為一個選擇障礙患者
   我想要建立一個決策房間

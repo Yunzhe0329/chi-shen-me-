@@ -1,4 +1,3 @@
-# language: zh-TW
 Feature: 分類篩選
   作為房間內的參與者
   我想要根據分類篩選餐廳

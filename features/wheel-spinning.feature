@@ -1,4 +1,3 @@
-# language: zh-TW
 Feature: 轉盤功能
   作為房間的主持人
   我想要發起轉盤隨機選擇

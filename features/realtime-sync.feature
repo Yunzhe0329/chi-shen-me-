@@ -1,4 +1,3 @@
-# language: zh-TW
 Feature: 即時同步
   作為房間內的參與者
   我想要即時看到其他人的操作
