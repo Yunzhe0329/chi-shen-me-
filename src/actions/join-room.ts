@@ -29,7 +29,7 @@ export async function joinRoom(
 
   // 檢查暱稱是否已被使用
   if (existingNicknames.includes(trimmedNickname)) {
-    return { success: false, error: '這個暱稱已經被使用了' };
+    return { success: false, error: '這個暱稱已被使用' };
   }
 
   const supabase = await createClient();
