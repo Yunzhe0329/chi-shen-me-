@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ParticipantList } from './participant-list';
 import { ShareLink } from './share-link';
@@ -9,9 +9,12 @@ import { RestaurantForm } from './restaurant-form';
 import { RestaurantList } from './restaurant-list';
 import { CategoryFilter } from './category-filter';
 import { SpinButton } from './spin-button';
+import { RouletteWheel } from '@/components/wheel/roulette-wheel';
+import { SpinResult } from '@/components/wheel/spin-result';
 import { getOrCreateSessionId } from '@/lib/session';
 import { useCategoryFilter } from '@/hooks/use-category-filter';
-import type { RoomWithRelations, Participant } from '@/types/room';
+import { calculateSpinTarget } from '@/lib/wheel-math';
+import type { RoomWithRelations, Participant, Restaurant } from '@/types/room';
 
 interface RoomClientProps {
   room: RoomWithRelations;
@@ -22,6 +25,12 @@ export function RoomClient({ room }: RoomClientProps) {
   const [currentParticipant, setCurrentParticipant] = useState<Participant | null>(null);
   const [showNicknameDialog, setShowNicknameDialog] = useState(false);
 
+  // 轉盤狀態
+  const [isSpinning, setIsSpinning] = useState(false);
+  const [targetAngle, setTargetAngle] = useState(0);
+  const [winner, setWinner] = useState<Restaurant | null>(null);
+  const [showResult, setShowResult] = useState(false);
+
   // 分類篩選
   const {
     selectedCategories,
@@ -30,6 +39,44 @@ export function RoomClient({ room }: RoomClientProps) {
     toggleCategory,
     toggleAll,
   } = useCategoryFilter(room.restaurants);
+
+  // 開始轉盤
+  const handleSpin = useCallback(() => {
+    if (filteredRestaurants.length < 2 || isSpinning) return;
+
+    // 隨機選擇獲勝者
+    const winnerIndex = Math.floor(Math.random() * filteredRestaurants.length);
+    const selectedWinner = filteredRestaurants[winnerIndex];
+
+    // 計算目標角度
+    const { targetAngle: angle } = calculateSpinTarget(winnerIndex, filteredRestaurants.length);
+
+    setWinner(selectedWinner);
+    setTargetAngle((prev) => prev + angle);
+    setIsSpinning(true);
+    setShowResult(false);
+  }, [filteredRestaurants, isSpinning]);
+
+  // 轉盤完成
+  const handleSpinComplete = useCallback(() => {
+    setIsSpinning(false);
+    setShowResult(true);
+  }, []);
+
+  // 再轉一次
+  const handleSpinAgain = useCallback(() => {
+    setShowResult(false);
+    // 短暫延遲後開始新的轉盤
+    setTimeout(() => {
+      handleSpin();
+    }, 300);
+  }, [handleSpin]);
+
+  // 確定選擇
+  const handleDecide = useCallback(() => {
+    // 可以在這裡記錄最終決定到資料庫
+    console.log('Final decision:', winner?.name);
+  }, [winner]);
 
   useEffect(() => {
     const sid = getOrCreateSessionId();
@@ -101,26 +148,30 @@ export function RoomClient({ room }: RoomClientProps) {
               onToggleAll={toggleAll}
             />
 
-            {/* 轉盤預覽 - Phase 7 會實作完整轉盤動畫 */}
-            <div
-              data-testid="wheel"
-              className="flex aspect-square max-h-80 items-center justify-center rounded-full border-4 border-primary/20 bg-muted"
-            >
-              {filteredRestaurants.length >= 2 ? (
-                <div className="text-center">
-                  <p className="text-lg font-medium">{filteredRestaurants.length} 家餐廳</p>
-                  <p className="text-sm text-muted-foreground">
-                    {filteredRestaurants.map((r) => r.name).join('、')}
-                  </p>
-                </div>
-              ) : (
+            {/* 轉盤 */}
+            {filteredRestaurants.length >= 2 ? (
+              <div className="flex justify-center">
+                <RouletteWheel
+                  restaurants={filteredRestaurants}
+                  isSpinning={isSpinning}
+                  targetAngle={targetAngle}
+                  onSpinComplete={handleSpinComplete}
+                />
+              </div>
+            ) : (
+              <div
+                data-testid="wheel"
+                className="flex aspect-square max-h-80 items-center justify-center rounded-full border-4 border-primary/20 bg-muted"
+              >
                 <p className="text-muted-foreground">至少需要 2 家餐廳</p>
-              )}
-            </div>
+              </div>
+            )}
 
             <SpinButton
               filteredCount={filteredRestaurants.length}
               isHost={currentParticipant.is_host}
+              isSpinning={isSpinning}
+              onSpin={handleSpin}
             />
           </CardContent>
         </Card>
@@ -144,6 +195,14 @@ export function RoomClient({ room }: RoomClientProps) {
           </CardContent>
         </Card>
       </div>
+
+      {/* 轉盤結果對話框 */}
+      <SpinResult
+        open={showResult}
+        winner={winner}
+        onSpinAgain={handleSpinAgain}
+        onDecide={handleDecide}
+      />
     </div>
   );
 }
