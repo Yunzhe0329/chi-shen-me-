@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ParticipantList } from './participant-list';
 import { ShareLink } from './share-link';
@@ -13,8 +13,11 @@ import { RouletteWheel } from '@/components/wheel/roulette-wheel';
 import { SpinResult } from '@/components/wheel/spin-result';
 import { getOrCreateSessionId } from '@/lib/session';
 import { useCategoryFilter } from '@/hooks/use-category-filter';
+import { useRoomChannel } from '@/hooks/use-room-channel';
 import { calculateSpinTarget } from '@/lib/wheel-math';
+import { WHEEL_SPIN_DURATION } from '@/lib/constants';
 import type { RoomWithRelations, Participant, Restaurant } from '@/types/room';
+import type { SpinStartEvent } from '@/types/realtime';
 
 interface RoomClientProps {
   room: RoomWithRelations;
@@ -25,22 +28,72 @@ export function RoomClient({ room }: RoomClientProps) {
   const [currentParticipant, setCurrentParticipant] = useState<Participant | null>(null);
   const [showNicknameDialog, setShowNicknameDialog] = useState(false);
 
+  // 餐廳列表 (本地狀態，透過 realtime 同步)
+  const [restaurants, setRestaurants] = useState<Restaurant[]>(room.restaurants);
+
   // 轉盤狀態
   const [isSpinning, setIsSpinning] = useState(false);
   const [targetAngle, setTargetAngle] = useState(0);
   const [winner, setWinner] = useState<Restaurant | null>(null);
   const [showResult, setShowResult] = useState(false);
 
-  // 分類篩選
+  // 用於避免重複處理自己發出的 spin 事件
+  const isLocalSpinRef = useRef(false);
+
+  // 分類篩選 (使用本地 restaurants 狀態)
   const {
     selectedCategories,
     availableCategories,
     filteredRestaurants,
     toggleCategory,
     toggleAll,
-  } = useCategoryFilter(room.restaurants);
+  } = useCategoryFilter(restaurants);
 
-  // 開始轉盤
+  // 處理收到的轉盤開始事件
+  const handleSpinStartEvent = useCallback(
+    (payload: SpinStartEvent['payload']) => {
+      // 如果是自己發起的，跳過 (已在本地處理)
+      if (isLocalSpinRef.current) {
+        isLocalSpinRef.current = false;
+        return;
+      }
+
+      // 找到獲勝者
+      const winnerRestaurant = restaurants.find((r) => r.id === payload.winnerId);
+      if (!winnerRestaurant) return;
+
+      setWinner(winnerRestaurant);
+      setTargetAngle((prev) => prev + payload.targetAngle);
+      setIsSpinning(true);
+      setShowResult(false);
+    },
+    [restaurants]
+  );
+
+  // 處理餐廳新增
+  const handleRestaurantInsert = useCallback((restaurant: Restaurant) => {
+    setRestaurants((prev) => {
+      // 避免重複
+      if (prev.some((r) => r.id === restaurant.id)) return prev;
+      return [...prev, restaurant];
+    });
+  }, []);
+
+  // 處理餐廳刪除
+  const handleRestaurantDelete = useCallback((restaurantId: string) => {
+    setRestaurants((prev) => prev.filter((r) => r.id !== restaurantId));
+  }, []);
+
+  // 使用 Realtime Channel
+  const { broadcastSpinStart } = useRoomChannel({
+    roomId: room.id,
+    roomCode: room.code,
+    onRestaurantInsert: handleRestaurantInsert,
+    onRestaurantDelete: handleRestaurantDelete,
+    onSpinStart: handleSpinStartEvent,
+  });
+
+  // 開始轉盤 (主持人操作)
   const handleSpin = useCallback(() => {
     if (filteredRestaurants.length < 2 || isSpinning) return;
 
@@ -51,11 +104,25 @@ export function RoomClient({ room }: RoomClientProps) {
     // 計算目標角度
     const { targetAngle: angle } = calculateSpinTarget(winnerIndex, filteredRestaurants.length);
 
+    // 標記為本地發起
+    isLocalSpinRef.current = true;
+
+    // 廣播給其他參與者
+    broadcastSpinStart({
+      winnerId: selectedWinner.id,
+      winnerName: selectedWinner.name,
+      winnerCategory: selectedWinner.category,
+      targetAngle: angle,
+      duration: WHEEL_SPIN_DURATION,
+      timestamp: Date.now(),
+    });
+
+    // 本地更新
     setWinner(selectedWinner);
     setTargetAngle((prev) => prev + angle);
     setIsSpinning(true);
     setShowResult(false);
-  }, [filteredRestaurants, isSpinning]);
+  }, [filteredRestaurants, isSpinning, broadcastSpinStart]);
 
   // 轉盤完成
   const handleSpinComplete = useCallback(() => {
@@ -66,7 +133,6 @@ export function RoomClient({ room }: RoomClientProps) {
   // 再轉一次
   const handleSpinAgain = useCallback(() => {
     setShowResult(false);
-    // 短暫延遲後開始新的轉盤
     setTimeout(() => {
       handleSpin();
     }, 300);
@@ -74,13 +140,11 @@ export function RoomClient({ room }: RoomClientProps) {
 
   // 確定選擇
   const handleDecide = useCallback(() => {
-    // 可以在這裡記錄最終決定到資料庫
     console.log('Final decision:', winner?.name);
   }, [winner]);
 
   useEffect(() => {
     const sid = getOrCreateSessionId();
-    // 需要在客戶端取得 sessionStorage 中的 session ID
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSessionId(sid);
 
@@ -92,6 +156,13 @@ export function RoomClient({ room }: RoomClientProps) {
       setShowNicknameDialog(true);
     }
   }, [room.participants]);
+
+  // 當 room.restaurants 從伺服器更新時同步
+  useEffect(() => {
+    // 需要從 props 同步到本地狀態
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRestaurants(room.restaurants);
+  }, [room.restaurants]);
 
   // 加入成功後的回呼
   const handleJoinSuccess = (participant: Participant) => {
@@ -188,7 +259,7 @@ export function RoomClient({ room }: RoomClientProps) {
               participantId={currentParticipant.id}
             />
             <RestaurantList
-              restaurants={room.restaurants}
+              restaurants={restaurants}
               roomCode={room.code}
               currentParticipantId={currentParticipant.id}
             />
