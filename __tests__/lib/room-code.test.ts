@@ -49,9 +49,9 @@ describe('room-code', () => {
     });
 
     it('should reject codes with invalid characters', () => {
-      expect(isValidRoomCode('ABC10O')).toBe(false); // Contains 0 and O
-      expect(isValidRoomCode('ABCI1L')).toBe(false); // Contains I, 1, L
-      expect(isValidRoomCode('abc234')).toBe(false); // Lowercase
+      expect(isValidRoomCode('ABC10O')).toBe(false); // 含 0 和 O
+      expect(isValidRoomCode('ABCI1L')).toBe(false); // 含 I, 1, L
+      expect(isValidRoomCode('abc234')).toBe(false); // 小寫
     });
   });
 });

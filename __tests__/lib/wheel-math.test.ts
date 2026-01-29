@@ -78,19 +78,19 @@ describe('wheel-math', () => {
         const { targetAngle } = calculateSpinTarget(0, 4);
         angles.add(Math.round(targetAngle));
       }
-      // Should have some variation due to jitter and rotation count
+      // 由於 jitter 和旋轉圈數的隨機性，應產生不同的結果
       expect(angles.size).toBeGreaterThan(1);
     });
   });
 
   describe('getWinnerFromAngle', () => {
     it('should return correct winner index for simple cases', () => {
-      // With 4 segments (90 degrees each), angle 0 should be segment 0
+      // 4 個區塊 (每個 90 度)，角度 0 應為區塊 0
       expect(getWinnerFromAngle(0, 4)).toBe(0);
     });
 
     it('should handle angles greater than 360', () => {
-      // 720 degrees is same as 0 degrees
+      // 720 度等同於 0 度
       expect(getWinnerFromAngle(720, 4)).toBe(0);
     });
   });
