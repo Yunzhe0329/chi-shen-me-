@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
@@ -6,6 +7,18 @@ import { Button } from '@/components/ui/button';
 
 interface RoomPageProps {
   params: Promise<{ code: string }>;
+}
+
+export async function generateMetadata({ params }: RoomPageProps): Promise<Metadata> {
+  const { code } = await params;
+  return {
+    title: `房間 ${code.toUpperCase()} - 吃什麼`,
+    description: `加入房間 ${code.toUpperCase()}，一起決定今天吃什麼！`,
+    openGraph: {
+      title: `加入房間 ${code.toUpperCase()} - 吃什麼`,
+      description: '快來一起轉盤決定今天吃什麼！',
+    },
+  };
 }
 
 export default async function RoomPage({ params }: RoomPageProps) {

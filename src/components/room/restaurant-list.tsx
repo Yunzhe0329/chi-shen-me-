@@ -42,12 +42,13 @@ export function RestaurantList({
           <div
             key={restaurant.id}
             data-testid="restaurant-item"
-            className="flex items-center justify-between rounded-lg border p-3"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
           >
-            <div className="flex items-center gap-3">
-              <span className="font-medium">{restaurant.name}</span>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <span className="truncate font-medium">{restaurant.name}</span>
               <Badge
                 variant="secondary"
+                className="shrink-0"
                 style={{ backgroundColor: `${categoryColor}20`, color: categoryColor }}
               >
                 {restaurant.category}
@@ -60,7 +61,7 @@ export function RestaurantList({
                 size="sm"
                 onClick={() => handleDelete(restaurant.id)}
                 disabled={isDeleting}
-                className="text-destructive hover:text-destructive"
+                className="shrink-0 text-destructive hover:text-destructive"
               >
                 {isDeleting ? '刪除中...' : '刪除'}
               </Button>
